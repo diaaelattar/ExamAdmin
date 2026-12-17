@@ -1,0 +1,7 @@
+{
+  "name": "exam-admin",
+  "version": "1.0.0",
+  "main": "main.js",
+  "description": "إدارة الامتحانات",
+  "author": "Diaa El-Attar"
+}

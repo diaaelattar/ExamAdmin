@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-legacy/
+release/
+release-legacy/
+data/
