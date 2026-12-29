@@ -1,0 +1,291 @@
+/* ============================================================================
+ * exam-admin/styles/enhancements.css
+ * تنسيقات المراحل 1–4: شارات [عام]/[نقل]/[مشترك]، شريط الطباعة الذكي،
+ * الكروكي، الإطار الأحادي الرسمي، دعم A4/A3، وتعدد الصفحات الاحترافي
+ * ============================================================================ */
+
+:root {
+  --font-ui: "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-official: "Amiri", "Calibri", "Traditional Arabic", "Cairo", serif;
+}
+
+.mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.mode-pill.mode-general { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+.mode-pill.mode-transfer { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+
+.rp-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.rp-badge.general { background: #dbeafe; color: #1e3a8a; }
+.rp-badge.transfer { background: #dcfce7; color: #14532d; }
+.rp-badge.both { background: #f1f5f9; color: #334155; }
+
+.rp-batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  align-items: center;
+}
+.rp-print-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 12px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  margin-top: 8px;
+  font-size: 12.5px;
+}
+.rp-print-opts select { padding: 3px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-family: inherit; }
+
+/* تحسين الإطار الرسمي الأحادي والطباعة A4/A3 */
+.rp-hdr {
+  display: grid;
+  grid-template-columns: 0.9fr 2.2fr 0.9fr !important;
+  gap: 6px !important;
+  align-items: center !important;
+}
+.rp-hdr-r, .rp-hdr-l {
+  font-size: 10.5px !important;
+  line-height: 1.45 !important;
+}
+.rp-hdr-c {
+  text-align: center;
+  min-width: 0;
+}
+.rp-title {
+  font-size: 15px !important;
+  font-weight: 800;
+  line-height: 1.3 !important;
+  white-space: nowrap !important;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.rp-title.rp-title-long {
+  font-size: 13px !important;
+}
+.rp-title.rp-title-xlong {
+  font-size: 11.5px !important;
+}
+.rp-page.land .rp-title { font-size: 17px !important; }
+.rp-page.land .rp-title.rp-title-long { font-size: 15px !important; }
+.rp-page.land .rp-title.rp-title-xlong { font-size: 13px !important; }
+.rp-sub {
+  font-size: 11px !important;
+  margin-top: 3px;
+}
+.rp-page {
+  border: 1.6px solid #1e293b !important;
+  box-sizing: border-box;
+  font-family: var(--font-ui);
+}
+.rp-page.a3 {
+  width: 297mm;
+  min-height: 420mm;
+}
+.rp-page.a3.land {
+  width: 420mm;
+  min-height: 297mm;
+}
+.rp-page .rp-p {
+  font-family: var(--font-official);
+  line-height: 1.75;
+}
+.rp-page.rp-font-compact { font-size: 10.5px; }
+.rp-page.rp-font-compact .rp-table td,
+.rp-page.rp-font-compact .rp-table th { padding: 2px 4px !important; font-size: 10px !important; }
+.rp-page.rp-font-medium { font-size: 12px; }
+.rp-page.rp-font-normal { font-size: 13.5px; }
+
+.rp-hide-signs .rp-signs { display: none !important; }
+
+/* الشعار في الترويسة */
+.rp-logo-img {
+  max-height: 46px;
+  max-width: 72px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 3px;
+}
+.rp-logo-seal {
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 3px;
+  border: 1.5px solid #1e293b;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+/* كروكي اللجنة وتوزيع المقاعد */
+.croquis-board {
+  border: 2px solid #0f172a;
+  background: #e2e8f0;
+  text-align: center;
+  font-weight: 800;
+  padding: 5px;
+  border-radius: 4px;
+  margin: 6px auto 10px;
+  width: 65%;
+  font-size: 12px;
+}
+.croquis-grid {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 12px;
+}
+.croquis-desk {
+  border: 1.4px solid #334155;
+  border-radius: 6px;
+  padding: 5px 6px;
+  background: #fff;
+  text-align: center;
+  break-inside: avoid;
+}
+.croquis-desk .d-idx { font-size: 9px; color: #64748b; }
+.croquis-desk .d-seat { font-size: 15px; font-weight: 800; color: #0f172a; }
+.croquis-desk .d-name { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.croquis-desk.mixed { border-color: #1d4ed8; background: #f8fafc; }
+.croquis-desk.mixed .d-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border-top: 1px dashed #94a3b8; margin-top: 3px; padding-top: 3px; }
+.croquis-desk.mixed .d-pair > div:first-child { border-left: 1px solid #cbd5e1; padding-left: 3px; }
+.croquis-desk.incl { border-color: #b45309; background: #fffbeb; }
+
+/* بطاقات 3 في الصفحة لإخلاء الطرف و4 في الصفحة للغياب والجدول الشخصي */
+.rp-grid-3 {
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  gap: 8mm;
+  height: 266mm;
+}
+.rp-grid-4 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 5mm;
+  height: 268mm;
+}
+.rp-mini-card {
+  border: 1.5px solid #1e293b;
+  border-radius: 6px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  background: #fff;
+}
+.rp-mini-card .mc-title {
+  text-align: center;
+  font-weight: 800;
+  font-size: 13px;
+  border-bottom: 1.2px solid #334155;
+  padding-bottom: 3px;
+  margin-bottom: 4px;
+}
+.rp-mini-card .mc-sub { font-size: 10.5px; color: #334155; text-align: center; margin-bottom: 4px; }
+.rp-mini-card .mc-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px dashed #94a3b8;
+}
+
+/* اللوحة الإرشادية لدليل اللجان A4 / A3 */
+.rp-guide-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.rp-guide-card {
+  border: 2.2px solid #0f172a;
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+  background: #fff;
+  break-inside: avoid;
+}
+.rp-guide-card .gc-num { font-size: 28px; font-weight: 800; color: #0f4c81; line-height: 1.1; }
+.rp-guide-card .gc-fl { font-size: 12px; font-weight: 700; color: #1e293b; background: #e2e8f0; border-radius: 4px; padding: 2px 6px; margin: 4px 0; }
+.rp-guide-card .gc-range { font-size: 13px; font-weight: 800; margin: 4px 0; }
+.rp-guide-card .gc-meta { font-size: 11px; color: #475569; }
+.rp-page.a3 .rp-guide-board { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.rp-page.a3 .rp-guide-card .gc-num { font-size: 40px; }
+.rp-page.a3 .rp-guide-card .gc-range { font-size: 17px; }
+
+/* حزمة التوقيعات والإثبات */
+.rp-relax-box {
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+}
+.rp-swap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  border-radius: 6px;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+.rp-swap-btn:hover { background: #fee2e2; }
+
+/* قواعد تعدد الصفحات ومنع انقسام الصفوف والتوقيعات */
+.rp-table thead { display: table-header-group; }
+.rp-table tr { break-inside: avoid; page-break-inside: avoid; }
+.rp-signs { break-inside: avoid; page-break-inside: avoid; }
+.rp-keep { break-inside: avoid; page-break-inside: avoid; }
+.rp-sign-keep { break-before: avoid; page-break-before: avoid; break-inside: avoid; page-break-inside: avoid; }
+
+@media print {
+  .rp-page {
+    border: 1.5px solid #0f172a !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    page-break-after: always;
+    break-after: page;
+  }
+  .rp-page:last-child { page-break-after: auto; break-after: auto; }
+  .rp-table thead { display: table-header-group !important; }
+  .rp-table tr, .official-table tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+  .rp-signs, .rp-sign-keep { break-inside: avoid !important; page-break-inside: avoid !important; break-before: avoid !important; page-break-before: avoid !important; }
+  .croquis-desk, .rp-mini-card, .rp-guide-card { break-inside: avoid !important; page-break-inside: avoid !important; }
+  .rp-hide-signs .rp-signs { display: none !important; }
+  .rp-page.rp-batch-item { page-break-after: always; break-after: page; }
+  .rp-page.rp-batch-item:last-child { page-break-after: auto; break-after: auto; }
+}

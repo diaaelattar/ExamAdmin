@@ -1,8 +1,10 @@
 {
   "name": "exam-admin-desktop",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "scripts": {
+    "build:web": "node source/build.js",
+    "test:web": "node source/tests/verify.js",
     "start": "electron app",
     "pack:win": "electron-packager app ExamAdmin --platform=win32 --arch=x64 --icon=app/icon.ico --out=dist --overwrite",
     "dist:win": "electron-builder --win nsis --x64 --config.extraMetadata.distribution=installer",

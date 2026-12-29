@@ -1,0 +1,1 @@
+Dc.createRoot(document.getElementById("root")).render(a.jsx(Wa.StrictMode,{children:a.jsx(Ro,{})}));
