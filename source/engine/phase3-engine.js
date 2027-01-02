@@ -48,9 +48,9 @@ function B0(committees, session) {
   const active = committees.filter(c => c.isActive !== false);
   if (session && Array.isArray(session.activeCommitteeIds) && session.activeCommitteeIds.length > 0) {
     const allowed = new Set(session.activeCommitteeIds);
-    return active.filter(c => allowed.has(c.id));
+    return active.filter(c => allowed.has(c.id) && committeeInShift(c, session.shift));
   }
-  return active;
+  return active.filter(c => committeeInShift(c, session && session.shift));
 }
 
 function ge({
@@ -1363,14 +1363,14 @@ function Eo({ project, onUpdateProject }) {
                 className: "chips",
                 children: [
                   a.jsx("button", { type: "button", className: `chip chip-btn ${shiftFilter === "all" ? "on" : ""}`, onClick: () => setShiftFilter("all"), children: "كل الشفتات" }),
-                  distinctShifts.map(sh => a.jsx("button", { type: "button", className: `chip chip-btn ${shiftFilter === sh ? "on" : ""}`, onClick: () => setShiftFilter(shiftFilter === sh ? "all" : sh), children: sh }, "dsh_" + sh))
+                  distinctShifts.map(sh => a.jsx("button", { type: "button", className: `chip chip-btn ${shiftFilter === sh ? "on" : ""}`, onClick: () => { const next = shiftFilter === sh ? "all" : sh; setShiftFilter(next); setGroupFilter("all"); setSubjectFilter("all"); const m = next !== "all" && (sortedSessions.find(s => s.shift === next && ses && s.date === ses.date) || sortedSessions.find(s => s.shift === next)); if (m) setSesId(m.id); }, children: sh }, "dsh_" + sh))
                 ]
               }),
               distinctGroups.length > 0 && a.jsxs("div", {
                 className: "chips",
                 children: [
                   a.jsx("button", { type: "button", className: `chip chip-btn ${groupFilter === "all" ? "on" : ""}`, onClick: () => setGroupFilter("all"), children: "كل الفئات/الصفوف" }),
-                  distinctGroups.map(gr => a.jsx("button", { type: "button", className: `chip chip-btn ${groupFilter === gr ? "on" : ""}`, onClick: () => setGroupFilter(groupFilter === gr ? "all" : gr), children: gr }, "dgr_" + gr))
+                  distinctGroups.map(gr => a.jsx("button", { type: "button", className: `chip chip-btn ${groupFilter === gr ? "on" : ""}`, onClick: () => { const next = groupFilter === gr ? "all" : gr; setGroupFilter(next); setSubjectFilter("all"); if (next !== "all" && !sortedSessions.some(s => s.groupLabel === next && (shiftFilter === "all" || s.shift === shiftFilter))) setShiftFilter("all"); }, children: gr }, "dgr_" + gr))
                 ]
               }),
               distinctSubjects.length > 1 && a.jsxs("label", {

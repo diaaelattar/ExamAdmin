@@ -139,7 +139,10 @@ function So({ project }) {
   const [blankCount, setBlankCount] = P.useState(0);
   const [batchPack, setBatchPack] = P.useState("");
   const [batchSesId, setBatchSesId] = P.useState((project.sessions[0] && project.sessions[0].id) || "all");
-  const [scopeShift, setScopeShift] = P.useState("all");
+  const [scopeShift, setScopeShift] = P.useState(() => {
+    const has = x => (project.sessions || []).some(s => s.shift === x);
+    return has("صباحي") && has("مسائي") ? "صباحي" : "all";
+  });
   const [scopeGroup, setScopeGroup] = P.useState("all");
 
   const distinctShifts = P.useMemo(() => [...new Set((project.sessions || []).map(s => s.shift).filter(Boolean))], [project.sessions]);
@@ -165,8 +168,10 @@ function So({ project }) {
       exam: {
         ...project.exam,
         schoolShift: shiftTitle || project.exam.schoolShift,
+        shiftTag: scopeShift !== "all" ? shiftTagOf(scopeShift) : "",
         grades: scopeGroup !== "all" ? scopeGroup : project.exam.grades
       },
+      committees: (project.committees || []).filter(c => committeeInShift(c, scopeShift !== "all" ? scopeShift : "")),
       sessions: filteredSes,
       distribution: nextDist
     };
@@ -299,7 +304,18 @@ function So({ project }) {
               a.jsxs("div", { children: [available.length, " نموذجًا مخصّصًا لهذا الوضع داخل 5 حزم رسمية. جميع النماذج المطبوعة تحافظ على الترويسة الموحّدة وتكرار رأس الجدول ومنع انقسام الصفوف."] })
             ]
           }),
-          isDistEngine && !isBatch && a.jsx(ko, { project: Dn(project) }),
+          isDistEngine && !isBatch && a.jsxs(a.Fragment, {
+            children: [
+              distinctShifts.length > 0 && a.jsxs("div", {
+                className: "card no-print chips",
+                children: [
+                  a.jsx("strong", { children: "طباعة كشوف:" }),
+                  [...distinctShifts, "all"].map(sh => a.jsx("button", { type: "button", className: `chip chip-btn ${scopeShift === sh ? "on" : ""}`, onClick: () => setScopeShift(sh), children: sh === "all" ? "الكل معًا" : shiftTagOf(sh) || sh }, sh))
+                ]
+              }),
+              a.jsx(ko, { project: (() => { const d = Dn(scopedProject); return { ...d, institution: { ...d.institution, shiftTag: scopedProject.exam.shiftTag || "" } }; })() }, scopeShift)
+            ]
+          }),
           (selected || isBatch) && !isDistEngine && a.jsxs(a.Fragment, {
             children: [
               a.jsxs("div", {

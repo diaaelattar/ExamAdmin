@@ -357,6 +357,15 @@ function na(w, part) {
   };
 }
 
+// لجنة بلا فترة محددة تعمل صباحًا ومساءً
+function committeeInShift(c, shift) {
+  return !c.shift || !shift || c.shift === shift;
+}
+
+function shiftTagOf(shift) {
+  return shift === "صباحي" ? "الفترة الصباحية" : shift === "مسائي" ? "الفترة المسائية" : "";
+}
+
 function formatSessionPeriodBadge(s) {
   if (!s) return "";
   const base = s.periodLabel || (`الفترة ${Tr(s.periodNumber || 1)}`);
@@ -791,8 +800,11 @@ function b7(project) {
   const activeCom = project.committees.filter(c => c.isActive !== false);
   const distStaff = project.staff.filter(Jd);
   const maxPerSup = Math.max(1, Number((project.rules || {}).maxCommitteesPerSupervisor) || DEFAULT_MAX_COM_PER_SUP);
-  const reqInv = activeCom.reduce((acc, c) => acc + (Number(c.requiredInvigilators) || 2), 0);
-  const clusters = getFloorClusters(activeCom, maxPerSup);
+  // المطلوب لأكبر فترة على حدة (لا تُجمع لجان الصباحي مع المسائي)
+  const needOf = list => list.reduce((acc, c) => acc + (Number(c.requiredInvigilators) || 2), 0);
+  const peakCom = ["صباحي", "مسائي"].map(sh => activeCom.filter(c => committeeInShift(c, sh))).sort((x, y) => needOf(y) - needOf(x))[0];
+  const reqInv = needOf(peakCom);
+  const clusters = getFloorClusters(peakCom, maxPerSup);
   const reqSup = project.rules.assignFloorSupervisors !== false
     ? clusters.length * Math.max(1, Number(project.rules.supervisorsPerFloor) || 1)
     : 0;
@@ -819,8 +831,7 @@ function w7(project) {
   const push = (level, text, tab) => issues.push({ level, text, tab });
   const rules = { ...Qd, ...(project.rules || {}) };
   const activeCom = project.committees.filter(c => c.isActive !== false);
-  const comNums = project.committees.map(c => String(c.number));
-  const dupNums = comNums.filter((n, i) => comNums.indexOf(n) !== i);
+  const dupNums = project.committees.filter((c, i) => project.committees.some((o, j) => j < i && String(o.number) === String(c.number) && committeeInShift(o, c.shift))).map(c => String(c.number));
   if (dupNums.length) push("error", `أرقام لجان مكررة: ${[...new Set(dupNums)].join("، ")}`, "committees");
 
   if (project.part === "general") {
@@ -830,7 +841,7 @@ function w7(project) {
     });
     const sorted = ranged.filter(x => x.r).sort((a, b) => a.r[0] - b.r[0]);
     for (let i = 1; i < sorted.length; i += 1) {
-      if (sorted[i].r[0] <= sorted[i - 1].r[1]) {
+      if (sorted[i].r[0] <= sorted[i - 1].r[1] && committeeInShift(sorted[i - 1].c, sorted[i].c.shift)) {
         push("error", `تداخل أرقام الجلوس بين لجنة ${sorted[i - 1].c.number} (${sorted[i - 1].r.join("–")}) ولجنة ${sorted[i].c.number} (${sorted[i].r.join("–")}).`, "committees");
       } else if (sorted[i].r[0] > sorted[i - 1].r[1] + 1) {
         push("warn", `فجوة في أرقام الجلوس بعد لجنة ${sorted[i - 1].c.number} (من ${sorted[i - 1].r[1] + 1} إلى ${sorted[i].r[0] - 1}).`, "committees");

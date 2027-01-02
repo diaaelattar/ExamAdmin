@@ -98,6 +98,7 @@ function gf(innerHtml, { land = false, cls = "", paper = "" } = {}) {
 
 function Rf(ctx, title, sub = "") {
   const ex = ctx.exam || {};
+  if (ex.shiftTag) title = `${title} — ${ex.shiftTag}`;
   const adminTxt = ex.admin
     ? `إدارة ${$(ex.admin.replace(/^إدارة\s*/, "").replace(/\s*التعليمية$/, ""))} التعليمية`
     : `إدارة ${pf(12)} التعليمية`;

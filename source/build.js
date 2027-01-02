@@ -94,6 +94,7 @@ function build() {
   appUI = replaceExactRange(appUI, "function M7(f){", "function W7(", "", "ui:M7");
   appUI = replaceExactRange(appUI, "function D7({project:f,update:u,go:d}){", "function F7(", "", "ui:D7");
   appUI = replaceExactRange(appUI, "function P7({p:f,update:u,go:d}){", "const Dt=100;", "", "ui:P7");
+  appUI = replaceExactRange(appUI, "function L7({project:f,update:u}){", "const $7=[", "", "ui:L7");
   appUI = replaceExactRange(appUI, "function U7({project:f,update:u}){", "function z7(", "", "ui:U7");
   appUI = replaceExactRange(appUI, "function gf(f,{", "const Gu=", "", "ui:gf.._r");
   appUI = replaceExactRange(appUI, ",to=[{id:\"staff\"", "function no(f){", ";", "ui:to..co");

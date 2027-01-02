@@ -9,75 +9,105 @@
  *  - R7, _7, I7, M7: المستوردات والمصدّرات المتوافقة
  * ============================================================================ */
 
-async function R7(file) {
-  const wb = await $0(file);
+function parseStudentsWorkbook(wb, opts = {}) {
+  const allSheets = !!opts.allSheets;
+  const defaultGrade = String(opts.defaultGrade || "").trim();
   const warnings = [];
-  let best = null;
-  for (const name of wb.SheetNames) {
+  const candidates = [];
+  for (const name of (wb.SheetNames || [])) {
     const rows = Vi(wb.Sheets[name]);
     const hi = Gi(rows, [/اسم/]);
-    if (hi >= 0 && rows.length - hi > 1 && (!best || rows.length > best.rows.length)) {
-      best = { rows, hi, sheet: name };
+    if (hi >= 0 && rows.length - hi > 1) {
+      candidates.push({ rows, hi, sheet: name });
     }
   }
-  if (!best) {
+  if (!candidates.length) {
     throw new Error("لم أجد عمود «الاسم» في أي ورقة. اجعل الصف الأول عناوين الأعمدة (الاسم، رقم الجلوس، ...).");
   }
-  const hdr = best.rows[best.hi];
-  const used = new Set();
-  const findCol = pats => { const idx = Ji(hdr, pats, used); if (idx >= 0) used.add(idx); return idx; };
-  const cName = findCol([/^(ال)?اسم( ال?طالب)?$/, /اسم/]);
-  const cSeat = findCol([/جلوس/, /^seat$/]);
-  const cGrade = findCol([/^(ال)?صف( الدراسي)?$/, /مرحله/, /^صف/]);
-  const cCls = findCol([/^(ال)?فصل$/, /شعبه/, /^فصل/]);
-  const cRel = findCol([/ديان/]);
-  const cGen = findCol([/^(ال)?نوع$/, /جنس/]);
-  const cCom = findCol([/لجن/]);
-  const cNid = findCol([/قومي/]);
-  const cIncl = findCol([/دمج/]);
-  const cInclType = findCol([/نوع.*دمج/, /اعاقه|إعاقة/]);
-  const cInclDec = findCol([/قرار.*دمج/, /رقم.*قرار/]);
-  const cCat = findCol([/ف[ءئ]ه|قيد|منازل|خدمات/]);
-  const cLang2 = findCol([/لغ[هة].*ثان/, /الماني|فرنسي/]);
-  const cComp = findCol([/مرافق/]);
+  const chosen = allSheets
+    ? candidates
+    : [candidates.reduce((a, b) => (b.rows.length > a.rows.length ? b : a))];
+  const useSheetAsGrade = chosen.length > 1 || !!opts.useSheetNameAsGrade;
 
   const students = [];
   let noSeat = 0;
-  best.rows.slice(best.hi + 1).forEach((row, idx) => {
-    const name = lf(row[cName]);
-    if (!name) {
-      if (row.some(x => lf(x))) warnings.push(`صف ${best.hi + idx + 2}: بلا اسم فتم تخطيه.`);
-      return;
-    }
-    const seat = cSeat >= 0 ? wf.seatText(row[cSeat]) : "";
-    if (!seat) noSeat += 1;
-    const rawIncl = cIncl >= 0 ? lf(row[cIncl]) : "";
-    const parsedIncl = wf.parseIncl(rawIncl);
-    const isIncl = !!parsedIncl;
-    students.push(normalizeStudentRecord({
-      id: $u("s"),
-      name: name.replace(/\s+/g, " "),
-      seat,
-      grade: cGrade >= 0 ? lf(row[cGrade]) : "",
-      cls: cCls >= 0 ? lf(row[cCls]) : "",
-      religion: cRel >= 0 ? (wf.normReligion(row[cRel]) || lf(row[cRel])) : "",
-      gender: cGen >= 0 ? (wf.normGender(row[cGen]) || "") : "",
-      nid: cNid >= 0 ? lf(row[cNid]) : "",
-      merged: isIncl,
-      incl: parsedIncl,
-      inclType: cInclType >= 0 ? lf(row[cInclType]) : "",
-      inclDecisionNo: cInclDec >= 0 ? lf(row[cInclDec]) : "",
-      cat: cCat >= 0 ? (wf.normCat(row[cCat]) || lf(row[cCat])) : "",
-      lang2: cLang2 >= 0 ? (wf.normLang2(row[cLang2]) || lf(row[cLang2])) : "",
-      companionName: cComp >= 0 ? lf(row[cComp]) : "",
-      comHint: cCom >= 0 ? lf(row[cCom]) : ""
-    }));
+  let anyHasSeat = false;
+  const sheetsUsed = [];
+
+  chosen.forEach(sh => {
+    const hdr = sh.rows[sh.hi];
+    const used = new Set();
+    const findCol = pats => { const idx = Ji(hdr, pats, used); if (idx >= 0) used.add(idx); return idx; };
+    const cName = findCol([/^(ال)?اسم( ال?طالب)?$/, /اسم/]);
+    const cSeat = findCol([/جلوس/, /^seat$/]);
+    const cGrade = findCol([/^(ال)?صف( الدراسي)?$/, /مرحله/, /^صف/]);
+    const cCls = findCol([/^(ال)?فصل$/, /شعبه/, /^فصل/]);
+    const cRel = findCol([/ديان/]);
+    const cGen = findCol([/^(ال)?نوع$/, /جنس/]);
+    const cCom = findCol([/لجن/]);
+    const cNid = findCol([/قومي/]);
+    const cIncl = findCol([/دمج/]);
+    const cInclType = findCol([/نوع.*دمج/, /اعاقه|إعاقة/]);
+    const cInclDec = findCol([/قرار.*دمج/, /رقم.*قرار/]);
+    const cCat = findCol([/ف[ءئ]ه|قيد|منازل|خدمات/]);
+    const cLang2 = findCol([/لغ[هة].*ثان/, /الماني|فرنسي/]);
+    const cComp = findCol([/مرافق/]);
+    if (cSeat >= 0) anyHasSeat = true;
+
+    let addedHere = 0;
+    sh.rows.slice(sh.hi + 1).forEach((row, idx) => {
+      const name = lf(row[cName]);
+      if (!name) {
+        if (row.some(x => lf(x))) warnings.push(`ورقة «${sh.sheet}» صف ${sh.hi + idx + 2}: بلا اسم فتم تخطيه.`);
+        return;
+      }
+      const seat = cSeat >= 0 ? wf.seatText(row[cSeat]) : "";
+      if (!seat) noSeat += 1;
+      const rawIncl = cIncl >= 0 ? lf(row[cIncl]) : "";
+      const parsedIncl = wf.parseIncl(rawIncl);
+      const isIncl = !!parsedIncl;
+      const rawGrade = cGrade >= 0 ? lf(row[cGrade]) : "";
+      const resolvedGrade = rawGrade || defaultGrade || (useSheetAsGrade && !/^sheet\s*\d+$/i.test(sh.sheet) && !/^ورقة\s*\d+$/i.test(sh.sheet) ? sh.sheet.trim() : "");
+      students.push(normalizeStudentRecord({
+        id: $u("s"),
+        name: name.replace(/\s+/g, " "),
+        seat,
+        grade: resolvedGrade,
+        cls: cCls >= 0 ? lf(row[cCls]) : "",
+        religion: cRel >= 0 ? (wf.normReligion(row[cRel]) || lf(row[cRel])) : "",
+        gender: cGen >= 0 ? (wf.normGender(row[cGen]) || "") : "",
+        nid: cNid >= 0 ? lf(row[cNid]) : "",
+        merged: isIncl,
+        incl: parsedIncl,
+        inclType: cInclType >= 0 ? lf(row[cInclType]) : "",
+        inclDecisionNo: cInclDec >= 0 ? lf(row[cInclDec]) : "",
+        cat: cCat >= 0 ? (wf.normCat(row[cCat]) || lf(row[cCat])) : "",
+        lang2: cLang2 >= 0 ? (wf.normLang2(row[cLang2]) || lf(row[cLang2])) : "",
+        companionName: cComp >= 0 ? lf(row[cComp]) : "",
+        comHint: cCom >= 0 ? lf(row[cCom]) : ""
+      }));
+      addedHere++;
+    });
+    if (addedHere > 0) sheetsUsed.push({ name: sh.sheet, count: addedHere });
   });
+
   const dups = wf.findDupSeats(students);
   if (dups.length) {
     warnings.push(`أرقام جلوس مكررة (${dups.length}): ${dups.slice(0, 6).map(x => x.seat).join("، ")}${dups.length > 6 ? " …" : ""}`);
   }
-  return { students, warnings, noSeat, hasSeat: cSeat >= 0, sheet: best.sheet };
+  return {
+    students,
+    warnings,
+    noSeat,
+    hasSeat: anyHasSeat,
+    sheet: sheetsUsed.map(x => x.name).join("، ") || chosen[0].sheet,
+    sheetsUsed
+  };
+}
+
+async function R7(file, opts = {}) {
+  const wb = await $0(file);
+  return parseStudentsWorkbook(wb, opts);
 }
 
 function parseFloorVal(raw) {
@@ -1300,6 +1330,7 @@ function D7({ project, update, go }) {
                       !isGen && a.jsx("th", { children: "الصف" }),
                       !isGen && a.jsx("th", { children: "الفصول" }),
                       a.jsx("th", { children: "المكان / القاعة" }),
+                      a.jsx("th", { children: "صباحي / مسائي" }),
                       isGen && a.jsxs(a.Fragment, { children: [a.jsx("th", { children: "مسلم" }), a.jsx("th", { children: "مسيحي" }), a.jsx("th", { children: "دمج" })] }),
                       a.jsx("th", { children: "ملاحظون" }),
                       a.jsx("th", { children: "الدور" }),
@@ -1322,6 +1353,7 @@ function D7({ project, update, go }) {
                         a.jsx("td", { className: "cell-center", children: a.jsx("b", { children: cnt || "" }) }),
                         !isGen && a.jsx("td", { className: "cell-center", children: c.grade }),
                         !isGen && a.jsx("td", { className: "cell-center", children: c.classLabel }),
+                        a.jsx("td", { children: a.jsxs("select", { className: "select", value: c.shift || "", onChange: e => patchCom(c.id, { shift: e.target.value }), children: [a.jsx("option", { value: "", children: "الاثنان" }), a.jsx("option", { value: "صباحي", children: "صباحي" }), a.jsx("option", { value: "مسائي", children: "مسائي" })] }) }),
                         a.jsx("td", { children: a.jsx("input", { className: "input w-md", value: c.place, onChange: e => patchCom(c.id, { place: e.target.value }), placeholder: isGen ? "فصل / قاعة" : "قاعة" }) }),
                         isGen && ["muslim", "christian", "merged"].map(k => a.jsx("td", { children: a.jsx("input", { className: "input w-xs", type: "number", min: "0", value: c[k], onChange: e => patchCom(c.id, { [k]: Wt(e.target.value) }) }) }, k)),
                         a.jsx("td", { children: a.jsx("input", { className: "input w-xs", type: "number", min: "1", max: "6", value: c.requiredInvigilators, onChange: e => patchCom(c.id, { requiredInvigilators: Math.max(1, Number(e.target.value) || 1) }) }) }),
@@ -1338,6 +1370,342 @@ function D7({ project, update, go }) {
           a.jsx("div", { className: "hint", style: { marginTop: 8 }, children: "«الدور» رقم الطابق (0 أرضي) ويحدد تقسيم نطاقات مراقبي الأدوار آليًا." })
         ]
       })
+    ]
+  });
+}
+
+const GRADE_SUGGESTIONS = [
+  "الصف الأول الابتدائي", "الصف الثاني الابتدائي", "الصف الثالث الابتدائي",
+  "الصف الرابع الابتدائي", "الصف الخامس الابتدائي", "الصف السادس الابتدائي",
+  "الصف الأول الإعدادي", "الصف الثاني الإعدادي", "الصف الثالث الإعدادي",
+  "الصف الأول الثانوي", "الصف الثاني الثانوي", "الصف الثالث الثانوي"
+];
+
+function L7({ project, update }) {
+  const isGen = project.part === "general";
+  const [search, setSearch] = P.useState("");
+  const [gradeFilter, setGradeFilter] = P.useState("all");
+  const [page, setPage] = P.useState(1);
+  const [notice, setNotice] = P.useState(null);
+  const [importMode, setImportMode] = P.useState(() => project.students.length ? "append" : "replace");
+  const [allSheets, setAllSheets] = P.useState(true);
+  const [defaultGrade, setDefaultGrade] = P.useState("");
+  const [bulkGrade, setBulkGrade] = P.useState("");
+  const [busy, setBusy] = P.useState(false);
+  const fileRef = P.useRef(null);
+
+  const handleFiles = async fileList => {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    setBusy(true);
+    try {
+      let combined = [];
+      const allWarnings = [];
+      const sheetSummary = [];
+      let anyHasSeat = false;
+      for (const file of files) {
+        const res = await R7(file, {
+          allSheets,
+          defaultGrade: defaultGrade.trim(),
+          useSheetNameAsGrade: allSheets
+        });
+        if (res.hasSeat) anyHasSeat = true;
+        combined.push(...res.students);
+        allWarnings.push(...res.warnings);
+        sheetSummary.push(`${file.name} (${res.sheetsUsed.map(x => `${x.name}: ${x.count}`).join("، ") || res.students.length})`);
+      }
+      if (isGen && !anyHasSeat) {
+        setNotice({ kind: "danger", text: "الملف بلا عمود «رقم الجلوس». في الامتحانات العامة أرقام الجلوس أساسية لربط الطالب باللجنة." });
+        return;
+      }
+      let nextList = combined;
+      if (importMode === "append") {
+        const existing = new Set(project.students.map(s => `${wf.fold(s.name)}|${s.seat}|${wf.fold(s.grade || "")}`));
+        nextList = [...project.students, ...combined.filter(s => !existing.has(`${wf.fold(s.name)}|${s.seat}|${wf.fold(s.grade || "")}`))];
+      } else if (project.students.length && !window.confirm(`سيُستبدل ${project.students.length} طالبًا حاليًا بـ ${combined.length} من ${files.length > 1 ? `${files.length} ملفات` : "الملف"}. متابعة؟`)) {
+        return;
+      }
+      update({
+        ...project,
+        students: nextList,
+        distribution: null,
+        committees: isGen || importMode === "append" ? project.committees : []
+      });
+      if (!isGen && !anyHasSeat) allWarnings.push("لا يوجد رقم جلوس في الملف — سيُولَّد عند «بناء اللجان».");
+      setNotice({
+        kind: allWarnings.length ? "warning" : "success",
+        text: `تم استيراد ${combined.length} طالبًا من ${sheetSummary.join(" + ")}.`,
+        list: allWarnings.slice(0, 8)
+      });
+      setPage(1);
+    } catch (err) {
+      setNotice({ kind: "danger", text: err.message || "تعذر قراءة الملف." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const gradeCounts = P.useMemo(() => {
+    const m = new Map();
+    let empty = 0;
+    project.students.forEach(s => {
+      const g = (s.grade || "").trim();
+      if (!g) empty++;
+      else m.set(g, (m.get(g) || 0) + 1);
+    });
+    return { entries: [...m.entries()].sort((a, b) => wf.cmpCls(a[0], b[0])), empty };
+  }, [project.students]);
+
+  const dlGrades = P.useMemo(() => Ft(GRADE_SUGGESTIONS, gradeCounts.entries.map(([g]) => g)), [gradeCounts]);
+
+  const filtered = P.useMemo(() => {
+    const sorted = wf.sortBySeat(project.students);
+    const q = wf.fold(search);
+    return sorted.filter(s => {
+      if (gradeFilter === "__empty__" && (s.grade || "").trim() !== "") return false;
+      if (gradeFilter !== "all" && gradeFilter !== "__empty__" && (s.grade || "").trim() !== gradeFilter) return false;
+      if (q && !wf.fold(s.name).includes(q) && !String(s.seat || "").includes(q) && !wf.fold(s.grade || "").includes(q) && !wf.fold(s.cls || "").includes(q)) return false;
+      return true;
+    });
+  }, [project.students, search, gradeFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / Dt));
+  const curPage = Math.min(page, totalPages);
+  const slice = filtered.slice((curPage - 1) * Dt, curPage * Dt);
+  const patchStudent = (id, patch) => update({ ...project, students: project.students.map(s => s.id === id ? { ...s, ...patch } : s) });
+
+  const applyBulkGrade = onlyEmpty => {
+    const val = bulkGrade.trim();
+    if (!val) {
+      window.alert("اكتب اسم الصف المطلوب أولًا (مثلاً: الصف الأول الإعدادي).");
+      return;
+    }
+    const targetIds = new Set(
+      onlyEmpty
+        ? project.students.filter(s => !(s.grade || "").trim()).map(s => s.id)
+        : filtered.map(s => s.id)
+    );
+    if (!targetIds.size) {
+      window.alert("لا يوجد طلاب مطابقون لتطبيق التعديل عليهم.");
+      return;
+    }
+    if (!window.confirm(`سيتم تعيين الصف «${val}» لـ ${targetIds.size} طالبًا. متابعة؟`)) return;
+    update({
+      ...project,
+      students: project.students.map(s => targetIds.has(s.id) ? { ...s, grade: val } : s)
+    });
+    setNotice({ kind: "success", text: `تم تعيين الصف «${val}» لـ ${targetIds.size} طالبًا بنجاح.` });
+  };
+
+  const relCounts = project.students.reduce((m, s) => {
+    const r = wf.normReligion(s.religion) || "غير محدد";
+    m[r] = (m[r] || 0) + 1;
+    return m;
+  }, {});
+
+  return a.jsxs("div", {
+    className: "card",
+    children: [
+      a.jsx("datalist", { id: "dl-student-grades", children: dlGrades.map(g => a.jsx("option", { value: g }, g)) }),
+      a.jsx("input", {
+        ref: fileRef,
+        type: "file",
+        accept: ".xlsx,.xls,.xlsm,.csv",
+        multiple: true,
+        style: { display: "none" },
+        onChange: e => {
+          const fl = e.target.files;
+          if (fl && fl.length) handleFiles(fl);
+          e.target.value = "";
+        }
+      }),
+      a.jsxs("div", {
+        className: "card-header",
+        children: [
+          a.jsxs("h2", { className: "card-title", children: [a.jsx(jn, { size: 18 }), " أسماء الطلاب (", project.students.length, ")"] }),
+          a.jsxs("div", {
+            style: { display: "flex", gap: 8, flexWrap: "wrap" },
+            children: [
+              a.jsxs("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => j7(project.part), children: [a.jsx(Ze, { size: 15 }), " قالب الاستيراد"] }),
+              project.students.length > 0 && a.jsxs("button", { type: "button", className: "btn btn-secondary btn-sm", onClick: () => O7(project), children: [a.jsx(ca, { size: 15 }), " تصدير Excel"] }),
+              a.jsxs("button", { type: "button", className: "btn btn-primary btn-sm", onClick: () => fileRef.current && fileRef.current.click(), disabled: busy, children: [a.jsx(me, { size: 15 }), " ", busy ? "جارٍ القراءة…" : "استيراد من Excel (ملف أو عدة ملفات)"] })
+            ]
+          })
+        ]
+      }),
+      a.jsxs("div", {
+        className: "alert alert-info",
+        children: [
+          isGen
+            ? "الأعمدة المطلوبة: «رقم الجلوس» و«الاسم» (والديانة وعمود «دمج» اختياريًا). يُربط كل طالب بلجنته تلقائيًا من نطاقات أرقام الجلوس."
+            : "يمكنك استيراد أكثر من صف دفعة واحدة: إمّا باختيار عدة ملفات Excel معًا، أو استيراد ملف واحد يحتوي على عدة أوراق (Sheets) بحيث يأخذ كل صف اسم ورقته تلقائيًا، أو تكرار الاستيراد مع تفعيل «الإضافة إلى الموجود»."
+        ]
+      }),
+      // خيارات الاستيراد المتعددة
+      a.jsxs("div", {
+        style: { display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 10, padding: "8px 12px", background: "#f8fafc", border: "1px solid var(--border)", borderRadius: 8 },
+        children: [
+          a.jsxs("label", {
+            className: "checkbox-row",
+            style: { margin: 0 },
+            children: [
+              a.jsx("input", { type: "checkbox", checked: importMode === "append", onChange: e => setImportMode(e.target.checked ? "append" : "replace") }),
+              " الاستيراد بالإضافة إلى الموجود (لإدراج أكثر من صف أو ملف)"
+            ]
+          }),
+          a.jsxs("label", {
+            className: "checkbox-row",
+            style: { margin: 0 },
+            children: [
+              a.jsx("input", { type: "checkbox", checked: allSheets, onChange: e => setAllSheets(e.target.checked) }),
+              " قراءة جميع الأوراق (Sheets) داخل الملف وتسمية الصف باسم الورقة"
+            ]
+          }),
+          !isGen && a.jsxs("label", {
+            style: { display: "flex", alignItems: "center", gap: 6, fontSize: 12.5 },
+            children: [
+              a.jsx("strong", { children: "الصف الافتراضي للاستيراد:" }),
+              a.jsx("input", {
+                className: "input w-md",
+                list: "dl-student-grades",
+                placeholder: "اختياري (مثال: الصف الأول الإعدادي)",
+                value: defaultGrade,
+                onChange: e => setDefaultGrade(e.target.value)
+              })
+            ]
+          })
+        ]
+      }),
+      notice && a.jsxs("div", {
+        className: `alert alert-${notice.kind}`,
+        children: [notice.text, (notice.list || []).map((t, i) => a.jsxs("div", { children: ["• ", t] }, i))]
+      }),
+      project.students.length ? a.jsxs(a.Fragment, {
+        children: [
+          // شريط التصفية حسب الصف + تعديل الصف جماعيًا (للكل أو للمعروضين)
+          !isGen && a.jsxs("div", {
+            style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", marginBottom: 10, padding: "8px 12px", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 8 },
+            children: [
+              a.jsxs("div", {
+                className: "chips",
+                children: [
+                  a.jsx("span", { style: { fontSize: 12.5, fontWeight: 700, color: "#0f4c81", alignSelf: "center" }, children: "الصفوف:" }),
+                  a.jsxs("button", { type: "button", className: `chip chip-btn ${gradeFilter === "all" ? "on" : ""}`, onClick: () => { setGradeFilter("all"); setPage(1); }, children: ["الكل ", a.jsx("b", { children: project.students.length })] }),
+                  gradeCounts.empty > 0 && a.jsxs("button", { type: "button", className: `chip chip-btn ${gradeFilter === "__empty__" ? "on" : ""}`, onClick: () => { setGradeFilter(gradeFilter === "__empty__" ? "all" : "__empty__"); setPage(1); }, children: ["بلا صف ", a.jsx("b", { children: gradeCounts.empty })] }),
+                  gradeCounts.entries.map(([g, cnt]) => a.jsxs("button", { type: "button", className: `chip chip-btn ${gradeFilter === g ? "on" : ""}`, onClick: () => { setGradeFilter(gradeFilter === g ? "all" : g); setPage(1); }, children: [g, " ", a.jsx("b", { children: cnt })] }, g))
+                ]
+              }),
+              a.jsxs("div", {
+                style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" },
+                children: [
+                  a.jsx("strong", { style: { fontSize: 12.5, color: "#0f4c81" }, children: "تعديل الصف للكل:" }),
+                  a.jsx("input", {
+                    className: "input w-md",
+                    list: "dl-student-grades",
+                    placeholder: "اكتب أو اختر الصف...",
+                    value: bulkGrade,
+                    onChange: e => setBulkGrade(e.target.value)
+                  }),
+                  a.jsxs("button", {
+                    type: "button",
+                    className: "btn btn-accent btn-sm",
+                    onClick: () => applyBulkGrade(false),
+                    title: "تطبيق الصف المكتوب على كل الطلاب المعروضين حاليًا حسب التصفية",
+                    children: ["تطبيق على ", gradeFilter === "all" && !search ? "الكل" : "المعروضين", " (", filtered.length, ")"]
+                  }),
+                  gradeCounts.empty > 0 && a.jsxs("button", {
+                    type: "button",
+                    className: "btn btn-secondary btn-sm",
+                    onClick: () => applyBulkGrade(true),
+                    children: ["تطبيق على «بلا صف» (", gradeCounts.empty, ")"]
+                  })
+                ]
+              })
+            ]
+          }),
+          a.jsxs("div", {
+            className: "toolbar",
+            children: [
+              a.jsxs("div", { className: "search-box", children: [a.jsx(Kr, { size: 15 }), a.jsx("input", { className: "input", placeholder: "بحث بالاسم أو رقم الجلوس أو الصف أو الفصل", value: search, onChange: e => { setSearch(e.target.value); setPage(1); } })] }),
+              a.jsxs("div", {
+                className: "chips",
+                children: [
+                  project.students.some(s => s.merged) && a.jsxs("span", { className: "chip", children: ["دمج ", a.jsx("b", { children: project.students.filter(s => s.merged).length })] }),
+                  Object.entries(relCounts).map(([r, cnt]) => a.jsxs("span", { className: "chip", children: [r, " ", a.jsx("b", { children: cnt })] }, r))
+                ]
+              }),
+              a.jsxs("button", {
+                type: "button",
+                className: "btn btn-secondary btn-sm",
+                onClick: () => update({ ...project, students: [...project.students, { id: $u("s"), name: "", seat: "", grade: gradeFilter !== "all" && gradeFilter !== "__empty__" ? gradeFilter : defaultGrade.trim(), cls: "", religion: "", gender: "" }] }),
+                children: [a.jsx(fa, { size: 14 }), " طالب"]
+              }),
+              a.jsxs("button", {
+                type: "button",
+                className: "btn btn-danger btn-sm",
+                onClick: () => { if (window.confirm("حذف كل الطلاب؟")) update({ ...project, students: [], committees: isGen ? project.committees : [], distribution: null }); },
+                children: [a.jsx(Cd, { size: 14 }), " حذف الكل"]
+              })
+            ]
+          }),
+          a.jsx("div", {
+            className: "table-wrap",
+            children: a.jsxs("table", {
+              className: "data-table",
+              children: [
+                a.jsx("thead", {
+                  children: a.jsxs("tr", {
+                    children: [
+                      a.jsx("th", { children: "#" }),
+                      a.jsx("th", { children: "رقم الجلوس" }),
+                      a.jsx("th", { children: "الاسم" }),
+                      !isGen && a.jsx("th", { children: "الصف" }),
+                      !isGen && a.jsx("th", { children: "الفصل" }),
+                      a.jsx("th", { children: "الديانة" }),
+                      a.jsx("th", { children: "دمج" }),
+                      a.jsx("th", { children: "اللجنة" }),
+                      a.jsx("th", {})
+                    ]
+                  })
+                }),
+                a.jsx("tbody", {
+                  children: slice.map((s, idx) => {
+                    const com = F0(project, s);
+                    return a.jsxs("tr", {
+                      children: [
+                        a.jsx("td", { className: "cell-center", children: (curPage - 1) * Dt + idx + 1 }),
+                        a.jsx("td", { children: a.jsx("input", { className: "input w-sm", value: s.seat || "", onChange: e => patchStudent(s.id, { seat: e.target.value }) }) }),
+                        a.jsx("td", { children: a.jsx("input", { className: "input w-lg", value: s.name || "", onChange: e => patchStudent(s.id, { name: e.target.value }) }) }),
+                        !isGen && a.jsx("td", { children: a.jsx("input", { className: "input w-md", list: "dl-student-grades", value: s.grade || "", onChange: e => patchStudent(s.id, { grade: e.target.value }) }) }),
+                        !isGen && a.jsx("td", { children: a.jsx("input", { className: "input w-sm", value: s.cls || "", onChange: e => patchStudent(s.id, { cls: e.target.value }) }) }),
+                        a.jsx("td", {
+                          children: a.jsxs("select", {
+                            className: "select",
+                            value: wf.normReligion(s.religion) || "",
+                            onChange: e => patchStudent(s.id, { religion: e.target.value }),
+                            children: [a.jsx("option", { value: "", children: "—" }), a.jsx("option", { value: "مسلم", children: "مسلم" }), a.jsx("option", { value: "مسيحي", children: "مسيحي" })]
+                          })
+                        }),
+                        a.jsx("td", { className: "cell-center", children: a.jsx("input", { type: "checkbox", checked: isMergedStudent(s), onChange: e => patchStudent(s.id, { merged: e.target.checked, incl: e.target.checked ? (s.incl || "دمج") : "" }) }) }),
+                        a.jsx("td", { className: "cell-center", children: com ? a.jsx("span", { className: "badge badge-blue", children: com.label || `لجنة ${com.number}` }) : a.jsx("span", { className: "hint", children: "—" }) }),
+                        a.jsx("td", { className: "cell-center", children: a.jsx("button", { type: "button", className: "btn btn-danger btn-sm", onClick: () => update({ ...project, students: project.students.filter(x => x.id !== s.id) }), children: a.jsx(Cd, { size: 14 }) }) })
+                      ]
+                    }, s.id);
+                  })
+                })
+              ]
+            })
+          }),
+          totalPages > 1 && a.jsxs("div", {
+            style: { display: "flex", justifyContent: "center", gap: 8, alignItems: "center", marginTop: 10 },
+            children: [
+              a.jsx("button", { type: "button", className: "btn btn-secondary btn-sm", disabled: curPage <= 1, onClick: () => setPage(curPage - 1), children: "السابق" }),
+              a.jsxs("span", { className: "hint", children: ["صفحة ", curPage, " من ", totalPages, " (", filtered.length, " طالبًا)"] }),
+              a.jsx("button", { type: "button", className: "btn btn-secondary btn-sm", disabled: curPage >= totalPages, onClick: () => setPage(curPage + 1), children: "التالي" })
+            ]
+          })
+        ]
+      }) : a.jsx(it, { icon: jn, title: "لم تُستورد أسماء بعد", children: "استورد ملف Excel (أو عدة ملفات / عدة أوراق داخل نفس الملف) بأسماء الطلاب لتُملأ بها كشوف المناداة وبطاقات الجلوس وكشوف الغياب." })
     ]
   });
 }
@@ -1532,7 +1900,7 @@ function U7({ project, update }) {
                           })
                         }),
                         a.jsx("td", { children: a.jsx("input", { className: "input w-sm", list: "dl-rank", placeholder: "الكادر", value: w.gradeRank || "", onChange: e => patchWorker(w.id, { gradeRank: e.target.value }) }) }),
-                        a.jsx("td", { children: a.jsx("input", { className: "input w-md", list: "dl-subject", value: w.subject, onChange: e => patchWorker(w.id, { subject: e.target.value }) }) }),
+                        a.jsxs("td", { children: [a.jsx("input", { className: "input w-md", list: "dl-subject", value: w.subject, onChange: e => patchWorker(w.id, { subject: e.target.value }) }), a.jsxs("select", { className: "select", value: "", title: "إضافة مادة ثانية للمعلم", onChange: e => e.target.value && patchWorker(w.id, { subject: [w.subject, e.target.value].filter(Boolean).join("، ") }), children: [a.jsx("option", { value: "", children: "+ مادة أخرى" }), Ft($7, project.staff.map(x => x.subject).flatMap(x => String(x || "").split(/[،,]/).map(y => y.trim()))).filter(x => x && !/[،,]/.test(x)).map(x => a.jsx("option", { value: x, children: x }, x))] })] }),
                         isGen && a.jsx("td", { children: a.jsx("input", { className: "input w-lg", list: "dl-school", value: w.homeSchool, onChange: e => patchWorker(w.id, { homeSchool: e.target.value }) }) }),
                         isGen && a.jsx("td", { children: a.jsx("input", { className: "input w-sm", list: "dl-admin", value: w.originAdmin, onChange: e => patchWorker(w.id, { originAdmin: e.target.value }) }) }),
                         a.jsx("td", { children: a.jsx("input", { className: "input w-md", value: w.nationalId, onChange: e => patchWorker(w.id, { nationalId: e.target.value }), inputMode: "numeric" }) }),

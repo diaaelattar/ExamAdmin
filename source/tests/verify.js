@@ -91,6 +91,7 @@ appUI = removeRange(appUI, "function I7(f){", "function O7(");
 appUI = removeRange(appUI, "function M7(f){", "function W7(");
 appUI = removeRange(appUI, "function D7({project:f,update:u,go:d}){", "function F7(");
 appUI = removeRange(appUI, "function P7({p:f,update:u,go:d}){", "const Dt=100;");
+appUI = removeRange(appUI, "function L7({project:f,update:u}){", "const $7=[");
 appUI = removeRange(appUI, "function U7({project:f,update:u}){", "function z7(");
 appUI = removeRange(appUI, "function gf(f,{", "const Gu=");
 appUI = removeRange(appUI, ',to=[{id:"staff"', "function no(f){", ";");
@@ -111,7 +112,7 @@ let __lastExported = null;
 const Hi = () => ({ SheetNames: [], Sheets: {} });
 const jo = () => new Uint8Array();
 const Zd = (wb, name) => { __lastExported = { wb, name }; };
-const Gf = { aoa_to_sheet: rows => ({ rows }), book_new: () => ({}), book_append_sheet: () => {} };
+const Gf = { aoa_to_sheet: rows => ({ rows }), sheet_to_json: sh => (sh && sh.__rows) || [], book_new: () => ({}), book_append_sheet: () => {} };
 const Io = "0.18.5";
 const ve = f => wf.fold(f);
 const lf = f => f == null ? "" : String(f).trim();
@@ -143,7 +144,7 @@ function Qi(project, opts = {}) {
 // Expose key symbols on sandbox.__api
 const expose = `
 ;globalThis.__api = {
-  wf, Qd, Pi, $i, Ma, It, na, P0, Ui, b7, w7, V7, no, M7, mergeImportedStaff, formatSessionPeriodBadge, formatSessionLabel, Ve, ie,
+  wf, Qd, Pi, $i, Ma, It, na, P0, Ui, b7, w7, V7, no, M7, mergeImportedStaff, formatSessionPeriodBadge, formatSessionLabel, Ve, ie, parseStudentsWorkbook,
   getFloorClusters, B0, ge, Ki, io, Bu, Qi, fc, $n, applySubstitutionToProject,
   ro, co, to, getBatchPackIds, computeRewardsRows, exportRewardsExcel, setPrintPrefs,
   isMergedStudent, normalizeStudentRecord, getLastExport: () => __lastExported
@@ -438,5 +439,26 @@ assert.strictEqual(multiDist.distribution.sessions.length, 4, "All 4 morning+eve
 const lblPm = api.formatSessionLabel(multiShiftProj.sessions[1]);
 assert(lblPm.includes("مسائي") && lblPm.includes("منازل") && lblPm.includes("اللغة العربية"), "formatSessionLabel should include shift, groupLabel, and subject");
 console.log("[PASS] Multi-shift (صباحي منتظمين + مسائي منازل) validation, shared distribution, and labels");
+
+// =========================================================================
+// Test 8: Multi-sheet Student Excel Import (parseStudentsWorkbook) + Default Grade
+// =========================================================================
+const fakeWb = {
+  SheetNames: ["الأول الإعدادي", "الثاني الإعدادي"],
+  Sheets: {
+    "الأول الإعدادي": { __rows: [["الاسم", "الفصل", "الديانة"], ["أحمد علي", "1/1", "مسلم"], ["سارة حسن", "1/2", "مسلم"]] },
+    "الثاني الإعدادي": { __rows: [["الاسم", "الفصل", "الديانة"], ["عمر طارق", "2/1", "مسلم"], ["مريم عادل", "2/1", "مسيحي"]] }
+  }
+};
+const multiSheetRes = api.parseStudentsWorkbook(fakeWb, { allSheets: true });
+assert.strictEqual(multiSheetRes.students.length, 4, "allSheets should import all 4 students across both sheets");
+assert.strictEqual(multiSheetRes.sheetsUsed.length, 2, "sheetsUsed should list both sheets");
+assert.strictEqual(multiSheetRes.students[0].grade, "الأول الإعدادي", "Sheet 1 students should auto-inherit sheet name as grade");
+assert.strictEqual(multiSheetRes.students[2].grade, "الثاني الإعدادي", "Sheet 2 students should auto-inherit sheet name as grade");
+
+const defGradeRes = api.parseStudentsWorkbook(fakeWb, { allSheets: false, defaultGrade: "الصف الرابع الابتدائي" });
+assert.strictEqual(defGradeRes.students.length, 2, "Single-sheet mode reads one sheet");
+assert.strictEqual(defGradeRes.students[0].grade, "الصف الرابع الابتدائي", "defaultGrade should populate empty grade column");
+console.log("[PASS] Multi-sheet student Excel import & automatic sheet-name/defaultGrade assignment");
 
 console.log("\nALL VERIFICATION TESTS PASSED!");
